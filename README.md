@@ -42,7 +42,7 @@ npm install
 
 ```bash
 # Provision a ZeroDB instance instantly — returns your API key
-curl -X POST https://api.ainative.studio/api/v1/instant-db \
+curl -X POST https://api.ainative.studio/api/v1/public/instant-db \
   -H "Content-Type: application/json" \
   -d '{}' | jq .
 ```
@@ -187,7 +187,7 @@ const { url } = await zerodb.files.upload(file, {
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `ZERODB_API_KEY` | ✅ | ZeroDB API key from `POST /api/v1/instant-db` |
+| `ZERODB_API_KEY` | ✅ | ZeroDB API key from `POST /api/v1/public/instant-db` |
 | `ZERODB_PROJECT_ID` | ✅ | ZeroDB project ID |
 | `ZERODB_BASE_URL` | ✅ | `https://api.ainative.studio` |
 | `NEXTAUTH_SECRET` | ✅ | Random string for session signing |
