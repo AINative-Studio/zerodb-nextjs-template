@@ -3,7 +3,7 @@
  * Wraps the ZeroDB REST API for vectors, memory, and file storage.
  *
  * Provision a free ZeroDB instance:
- *   curl -X POST https://api.ainative.studio/api/v1/instant-db -d '{}'
+ *   curl -X POST https://api.ainative.studio/api/v1/public/instant-db -d '{}'
  */
 
 const BASE_URL = process.env.ZERODB_BASE_URL || 'https://api.ainative.studio';
@@ -43,14 +43,25 @@ export interface VectorResult {
 export const vectors = {
   /** Upsert documents — ZeroDB embeds them automatically */
   async upsert(docs: { id: string; text: string; metadata?: Record<string, unknown> }[]) {
-    return req('POST', '/api/v1/public/memory/v2/embed-batch', { documents: docs });
+    // /api/v1/public/memory/v2/embed-batch returns 404 — it does not exist in
+    // the API schema. The real route is /api/v1/public/embeddings/embed-and-store,
+    // which takes parallel `texts` and `metadata_list` arrays plus an explicit
+    // project_id, rather than a `documents` array of objects. The public
+    // signature of this function is unchanged; only the wire payload is
+    // translated. Each document's id is carried through in its metadata so it
+    // survives the round trip.
+    return req('POST', '/api/v1/public/embeddings/embed-and-store', {
+      project_id: PROJECT_ID,
+      texts: docs.map((d) => d.text),
+      metadata_list: docs.map((d) => ({ ...(d.metadata ?? {}), id: d.id })),
+    });
   },
 
   /** Semantic search — returns top-k similar documents */
   async search(query: string, topK = 5): Promise<VectorResult[]> {
     const res = await req<{ results: VectorResult[] }>(
       'POST',
-      '/api/v1/public/memory/v2/search',
+      '/api/v1/public/memory/v2/recall',
       { query, limit: topK }
     );
     return res.results ?? [];
@@ -103,11 +114,14 @@ export const files = {
     formData.append('file', file);
     if (path) formData.append('path', path);
 
-    const res = await fetch(`${BASE_URL}/api/v1/public/storage/upload`, {
-      method: 'POST',
-      headers: { 'X-API-Key': API_KEY, 'X-Project-ID': PROJECT_ID },
-      body: formData,
-    });
+    const res = await fetch(
+      `${BASE_URL}/api/v1/projects/${PROJECT_ID}/files/upload`,
+      {
+        method: 'POST',
+        headers: { 'X-API-Key': API_KEY, 'X-Project-ID': PROJECT_ID },
+        body: formData,
+      }
+    );
     if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
     return res.json();
   },
